@@ -35,6 +35,52 @@ async function writeAll(data: Bewerbung[]) {
 }
 
 
+function esc(s: string) {
+  return s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]!);
+}
+
+async function bewerbungMailSenden(b: Bewerbung) {
+  const key = process.env.BREVO_API_KEY;
+  const von = process.env.MAIL_FROM;
+  const an = (process.env.MAIL_TO || "").split(",").map(s => s.trim()).filter(Boolean);
+  if (!key || !von || !an.length) return;
+
+  const felder: [string, string][] = [
+    ["Vorname", b.vorname],
+    ["Nachname", b.nachname],
+    ["E-Mail", b.email],
+    ["Telefon", b.telefon],
+    ["Erfahrung", b.erfahrung],
+    ["Ausbildung", b.ausbildung],
+    ["Führungserfahrung", b.fuehrung],
+    ["Sprachen", b.sprachen.join(", ")],
+    ["Score", String(b.score)],
+  ];
+
+  const zeilen = felder
+    .filter(([, v]) => v)
+    .map(([l, v]) => `<tr><td style="padding:4px 12px 4px 0;color:#5b6068;vertical-align:top">${esc(l)}</td><td style="padding:4px 0"><b>${esc(v)}</b></td></tr>`)
+    .join("");
+
+  const betreff = `Neue Bewerbung: ${b.vorname} ${b.nachname} – Stv. Abteilungsleitung Verpackung`;
+  const html = `<div style="font-family:Arial,sans-serif;font-size:15px"><p>Neue Bewerbung über abteilungsleitung-verpackung.ch</p><table>${zeilen}</table><p style="color:#5b6068;font-size:12px">ID ${esc(b.id)}, ${esc(b.timestamp)}</p></div>`;
+
+  try {
+    await fetch("https://api.brevo.com/v3/smtp/email", {
+      method: "POST",
+      headers: { "api-key": key, "Content-Type": "application/json", accept: "application/json" },
+      body: JSON.stringify({
+        sender: { name: "Verpackung Bewerbung", email: von },
+        to: an.map(email => ({ email })),
+        replyTo: b.email ? { email: b.email } : undefined,
+        subject: betreff,
+        htmlContent: html,
+      }),
+      signal: AbortSignal.timeout(10000),
+    });
+  } catch { /* best-effort */ }
+}
+
 // Meta Conversions API
 async function capiLeadSenden(req: Request, eventId: string) {
   const pixelId = "947894408307993";
@@ -98,7 +144,10 @@ export async function POST(req: Request) {
     await writeAll(all);
 
     const eventId = crypto.randomUUID();
-    capiLeadSenden(req, eventId).catch(() => {});
+    await Promise.allSettled([
+      capiLeadSenden(req, eventId),
+      bewerbungMailSenden(bewerbung),
+    ]);
 
     return NextResponse.json({ success: true, id: bewerbung.id, eventId });
   } catch {
