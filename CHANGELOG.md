@@ -1,5 +1,9 @@
 # Changelog
 
+## v1.4.1
+- Fix: DATA_DIR aus Umgebungsvariable lesen statt process.cwd()
+- Behebt 500-Fehler im standalone Build (Release-Verzeichnis ist read-only)
+
 ## v1.4.0
 - Login mit E-Mail + Passwort statt statischem Zugangscode
 - Passwort vergessen / zurücksetzen per E-Mail (Brevo)
