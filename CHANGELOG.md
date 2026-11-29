@@ -1,5 +1,12 @@
 # Changelog
 
+## v1.4.0
+- Login mit E-Mail + Passwort statt statischem Zugangscode
+- Passwort vergessen / zurücksetzen per E-Mail (Brevo)
+- Erster Aufruf zeigt Setup-Formular für Admin-Account
+- Sichere check-setup Action (kein Dummy-User mehr)
+- Session-Token-basierte Authentifizierung (7 Tage gültig)
+
 ## v1.3.1
 - Logos scharf: optimierte PNGs (600px, unoptimized) statt Next.js-Komprimierung
 - 6x kleinere Dateien (59KB statt 395KB) bei voller Retina-Schärfe

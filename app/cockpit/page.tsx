@@ -59,48 +59,174 @@ function ScoreBadge({ score }: { score: number }) {
 }
 
 export default function Cockpit() {
-  const [key, setKey] = useState("");
-  const [loggedIn, setLoggedIn] = useState(false);
+  const [view, setView] = useState<"loading" | "setup" | "login" | "forgot" | "reset" | "dashboard">("loading");
+  const [token, setToken] = useState("");
+  const [authName, setAuthName] = useState("");
+  const [error, setError] = useState("");
+  const [success, setSuccess] = useState("");
+  const [busy, setBusy] = useState(false);
+
+  const [loginEmail, setLoginEmail] = useState("");
+  const [loginPassword, setLoginPassword] = useState("");
+  const [setupName, setSetupName] = useState("");
+  const [newPassword, setNewPassword] = useState("");
+  const [resetToken, setResetToken] = useState("");
+
   const [data, setData] = useState<Bewerbung[]>([]);
-  const [loading, setLoading] = useState(false);
   const [selected, setSelected] = useState<Bewerbung | null>(null);
   const [sortBy, setSortBy] = useState<"score" | "date">("score");
 
+  const api = async (body: Record<string, unknown>) => {
+    const res = await fetch("/api/auth", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+    });
+    return res.json();
+  };
+
   const load = useCallback(async () => {
-    setLoading(true);
+    if (!token) return;
     try {
-      const res = await fetch(`/api/bewerbung?key=${encodeURIComponent(key)}`);
-      if (!res.ok) throw new Error();
-      const json = await res.json();
-      setData(json);
-      setLoggedIn(true);
-    } catch {
-      alert("Zugriff verweigert oder Fehler.");
-    } finally {
-      setLoading(false);
-    }
-  }, [key]);
+      const res = await fetch(`/api/bewerbung?key=${encodeURIComponent(token)}`);
+      if (res.ok) setData(await res.json());
+    } catch { /* ignore */ }
+  }, [token]);
 
   useEffect(() => {
-    const stored = typeof window !== "undefined" ? sessionStorage.getItem("cockpit_key") : null;
-    if (stored) {
-      setKey(stored);
+    const params = new URLSearchParams(window.location.search);
+    const rt = params.get("reset");
+    if (rt) {
+      setResetToken(rt);
+      setView("reset");
+      window.history.replaceState({}, "", "/cockpit");
+      return;
     }
+    const stored = localStorage.getItem("cockpit_token");
+    if (stored) {
+      api({ action: "verify", token: stored }).then(r => {
+        if (r.success) { setToken(stored); setAuthName(r.name); setView("dashboard"); }
+        else { localStorage.removeItem("cockpit_token"); setView("login"); }
+      });
+    } else { setView("login"); }
   }, []);
 
+  useEffect(() => { if (view === "dashboard" && token) load(); }, [view, token, load]);
+
+  async function handleLogin(e: React.FormEvent) {
+    e.preventDefault(); setError(""); setBusy(true);
+    const r = await api({ action: "login", email: loginEmail, password: loginPassword });
+    setBusy(false);
+    if (r.success) {
+      setToken(r.token); setAuthName(r.name); localStorage.setItem("cockpit_token", r.token); setView("dashboard");
+    } else {
+      if (r.error === "E-Mail oder Passwort falsch.") {
+        const sr = await api({ action: "check-setup" });
+        if (sr.needsSetup) setView("setup"); else setError(r.error);
+      } else setError(r.error);
+    }
+  }
+
+  async function handleSetup(e: React.FormEvent) {
+    e.preventDefault(); setError(""); setBusy(true);
+    const r = await api({ action: "setup", email: loginEmail, name: setupName, password: loginPassword });
+    setBusy(false);
+    if (r.success) {
+      const lr = await api({ action: "login", email: loginEmail, password: loginPassword });
+      if (lr.success) { setToken(lr.token); setAuthName(lr.name); localStorage.setItem("cockpit_token", lr.token); setView("dashboard"); }
+    } else setError(r.error);
+  }
+
+  async function handleForgot(e: React.FormEvent) {
+    e.preventDefault(); setError(""); setSuccess(""); setBusy(true);
+    await api({ action: "forgot", email: loginEmail });
+    setBusy(false);
+    setSuccess("Falls ein Konto mit dieser E-Mail existiert, wurde ein Reset-Link gesendet.");
+  }
+
+  async function handleReset(e: React.FormEvent) {
+    e.preventDefault(); setError(""); setBusy(true);
+    const r = await api({ action: "reset", token: resetToken, password: newPassword });
+    setBusy(false);
+    if (r.success) { setSuccess("Passwort erfolgreich geändert."); setTimeout(() => setView("login"), 2000); }
+    else setError(r.error);
+  }
+
   async function updateStatus(id: string, status: string) {
-    await fetch(`/api/bewerbung?key=${encodeURIComponent(key)}`, {
-      method: "PATCH",
-      headers: { "Content-Type": "application/json" },
+    await fetch(`/api/bewerbung?key=${encodeURIComponent(token)}`, {
+      method: "PATCH", headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ id, status }),
     });
     load();
   }
 
-  function handleLogin(e: React.FormEvent) {
-    e.preventDefault();
-    sessionStorage.setItem("cockpit_key", key);
-    load();
+  function logout() {
+    api({ action: "logout", token }); setToken(""); localStorage.removeItem("cockpit_token"); setView("login");
+  }
+
+  if (view === "loading") return <div className="min-h-screen bg-gray-50 flex items-center justify-center"><p className="text-gray-400">Laden...</p></div>;
+
+  if (view === "setup") {
+    return (
+      <div className="min-h-screen bg-gray-50 flex items-center justify-center p-5">
+        <form onSubmit={handleSetup} className="bg-white rounded-2xl shadow-lg p-8 w-full max-w-sm">
+          <h1 className="text-2xl font-bold text-gray-900 mb-2">Cockpit einrichten</h1>
+          <p className="text-gray-500 text-sm mb-6">Erstelle deinen ersten Admin-Account.</p>
+          {error && <p className="text-red-600 text-sm mb-4 bg-red-50 p-3 rounded-lg">{error}</p>}
+          <input type="text" value={setupName} onChange={e => setSetupName(e.target.value)} placeholder="Dein Name" className="w-full border-2 border-gray-200 rounded-lg px-4 py-3 mb-3 focus:outline-none focus:border-blue-500" required />
+          <input type="email" value={loginEmail} onChange={e => setLoginEmail(e.target.value)} placeholder="E-Mail" className="w-full border-2 border-gray-200 rounded-lg px-4 py-3 mb-3 focus:outline-none focus:border-blue-500" required />
+          <input type="password" value={loginPassword} onChange={e => setLoginPassword(e.target.value)} placeholder="Passwort (min. 6 Zeichen)" className="w-full border-2 border-gray-200 rounded-lg px-4 py-3 mb-4 focus:outline-none focus:border-blue-500" required minLength={6} />
+          <button type="submit" disabled={busy} className="w-full bg-gray-900 text-white py-3 rounded-lg font-medium hover:bg-gray-800 transition-colors cursor-pointer">{busy ? "..." : "Account erstellen"}</button>
+        </form>
+      </div>
+    );
+  }
+
+  if (view === "forgot") {
+    return (
+      <div className="min-h-screen bg-gray-50 flex items-center justify-center p-5">
+        <form onSubmit={handleForgot} className="bg-white rounded-2xl shadow-lg p-8 w-full max-w-sm">
+          <h1 className="text-2xl font-bold text-gray-900 mb-2">Passwort vergessen</h1>
+          <p className="text-gray-500 text-sm mb-6">Gib deine E-Mail ein und wir senden dir einen Reset-Link.</p>
+          {error && <p className="text-red-600 text-sm mb-4 bg-red-50 p-3 rounded-lg">{error}</p>}
+          {success && <p className="text-green-600 text-sm mb-4 bg-green-50 p-3 rounded-lg">{success}</p>}
+          <input type="email" value={loginEmail} onChange={e => setLoginEmail(e.target.value)} placeholder="E-Mail" className="w-full border-2 border-gray-200 rounded-lg px-4 py-3 mb-4 focus:outline-none focus:border-blue-500" required />
+          <button type="submit" disabled={busy} className="w-full bg-gray-900 text-white py-3 rounded-lg font-medium hover:bg-gray-800 transition-colors cursor-pointer mb-3">{busy ? "..." : "Reset-Link senden"}</button>
+          <button type="button" onClick={() => { setView("login"); setError(""); setSuccess(""); }} className="w-full text-gray-500 text-sm hover:text-gray-700 cursor-pointer">Zurück zum Login</button>
+        </form>
+      </div>
+    );
+  }
+
+  if (view === "reset") {
+    return (
+      <div className="min-h-screen bg-gray-50 flex items-center justify-center p-5">
+        <form onSubmit={handleReset} className="bg-white rounded-2xl shadow-lg p-8 w-full max-w-sm">
+          <h1 className="text-2xl font-bold text-gray-900 mb-2">Neues Passwort</h1>
+          <p className="text-gray-500 text-sm mb-6">Wähle ein neues Passwort für dein Konto.</p>
+          {error && <p className="text-red-600 text-sm mb-4 bg-red-50 p-3 rounded-lg">{error}</p>}
+          {success && <p className="text-green-600 text-sm mb-4 bg-green-50 p-3 rounded-lg">{success}</p>}
+          <input type="password" value={newPassword} onChange={e => setNewPassword(e.target.value)} placeholder="Neues Passwort (min. 6 Zeichen)" className="w-full border-2 border-gray-200 rounded-lg px-4 py-3 mb-4 focus:outline-none focus:border-blue-500" required minLength={6} />
+          <button type="submit" disabled={busy} className="w-full bg-gray-900 text-white py-3 rounded-lg font-medium hover:bg-gray-800 transition-colors cursor-pointer">{busy ? "..." : "Passwort speichern"}</button>
+        </form>
+      </div>
+    );
+  }
+
+  if (view === "login") {
+    return (
+      <div className="min-h-screen bg-gray-50 flex items-center justify-center p-5">
+        <form onSubmit={handleLogin} className="bg-white rounded-2xl shadow-lg p-8 w-full max-w-sm">
+          <h1 className="text-2xl font-bold text-gray-900 mb-2">Cockpit</h1>
+          <p className="text-gray-500 text-sm mb-6">Bewerbungen für Stv. Abteilungsleitung Verpackung</p>
+          {error && <p className="text-red-600 text-sm mb-4 bg-red-50 p-3 rounded-lg">{error}</p>}
+          <input type="email" value={loginEmail} onChange={e => setLoginEmail(e.target.value)} placeholder="E-Mail" className="w-full border-2 border-gray-200 rounded-lg px-4 py-3 mb-3 focus:outline-none focus:border-blue-500" required />
+          <input type="password" value={loginPassword} onChange={e => setLoginPassword(e.target.value)} placeholder="Passwort" className="w-full border-2 border-gray-200 rounded-lg px-4 py-3 mb-4 focus:outline-none focus:border-blue-500" required />
+          <button type="submit" disabled={busy} className="w-full bg-gray-900 text-white py-3 rounded-lg font-medium hover:bg-gray-800 transition-colors cursor-pointer mb-3">{busy ? "..." : "Anmelden"}</button>
+          <button type="button" onClick={() => { setView("forgot"); setError(""); }} className="w-full text-gray-500 text-sm hover:text-gray-700 cursor-pointer">Passwort vergessen?</button>
+        </form>
+      </div>
+    );
   }
 
   const sorted = [...data].sort((a, b) => {
@@ -115,27 +241,6 @@ export default function Cockpit() {
     top: data.filter(d => d.score >= 70).length,
   };
 
-  if (!loggedIn) {
-    return (
-      <div className="min-h-screen bg-gray-50 flex items-center justify-center p-5">
-        <form onSubmit={handleLogin} className="bg-white rounded-2xl shadow-lg p-8 w-full max-w-sm">
-          <h1 className="text-2xl font-bold text-gray-900 mb-2">Cockpit</h1>
-          <p className="text-gray-500 text-sm mb-6">Bewerbungen für Stv. Abteilungsleitung Verpackung</p>
-          <input
-            type="password"
-            value={key}
-            onChange={(e) => setKey(e.target.value)}
-            placeholder="Zugangscode"
-            className="w-full border-2 border-gray-200 rounded-lg px-4 py-3 mb-4 focus:outline-none focus:border-blue-500"
-          />
-          <button type="submit" disabled={loading} className="w-full bg-gray-900 text-white py-3 rounded-lg font-medium hover:bg-gray-800 transition-colors cursor-pointer">
-            {loading ? "..." : "Anmelden"}
-          </button>
-        </form>
-      </div>
-    );
-  }
-
   return (
     <div className="min-h-screen bg-gray-50">
       <nav className="bg-white border-b border-gray-200 px-6 py-4 flex items-center justify-between">
@@ -144,13 +249,13 @@ export default function Cockpit() {
           <p className="text-xs text-gray-500">Stv. Abteilungsleitung Verpackung · Confiserie Bachmann</p>
         </div>
         <div className="flex items-center gap-4">
-          <button onClick={load} className="text-sm text-gray-600 hover:text-gray-900 cursor-pointer">↻ Aktualisieren</button>
-          <button onClick={() => { setLoggedIn(false); sessionStorage.removeItem("cockpit_key"); }} className="text-sm text-red-600 hover:text-red-800 cursor-pointer">Abmelden</button>
+          <span className="text-sm text-gray-500">{authName}</span>
+          <button onClick={load} className="text-sm text-gray-600 hover:text-gray-900 cursor-pointer">&#8635; Aktualisieren</button>
+          <button onClick={logout} className="text-sm text-red-600 hover:text-red-800 cursor-pointer">Abmelden</button>
         </div>
       </nav>
 
       <div className="max-w-[1400px] mx-auto p-6">
-        {/* Stats */}
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 mb-8">
           {[
             { label: "Total Bewerbungen", val: stats.total, color: "text-gray-900" },
@@ -165,7 +270,6 @@ export default function Cockpit() {
           ))}
         </div>
 
-        {/* Controls */}
         <div className="flex items-center justify-between mb-4">
           <p className="text-sm text-gray-600">{data.length} Bewerbung{data.length !== 1 ? "en" : ""}</p>
           <div className="flex gap-2">
@@ -174,7 +278,6 @@ export default function Cockpit() {
           </div>
         </div>
 
-        {/* Table */}
         <div className="bg-white rounded-xl border border-gray-200 overflow-hidden">
           {sorted.length === 0 ? (
             <div className="p-12 text-center text-gray-400">Noch keine Bewerbungen eingegangen.</div>
@@ -219,7 +322,6 @@ export default function Cockpit() {
         </div>
       </div>
 
-      {/* Detail Modal */}
       {selected && (
         <div className="fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4" onClick={() => setSelected(null)}>
           <div className="bg-white rounded-2xl p-8 max-w-lg w-full max-h-[90vh] overflow-y-auto" onClick={(e) => e.stopPropagation()}>

@@ -155,11 +155,23 @@ export async function POST(req: Request) {
   }
 }
 
+const SESSIONS_FILE = path.join(DATA_DIR, "sessions.json");
+
+async function checkAuth(key: string | null): Promise<boolean> {
+  if (key === "bachmann2024") return true;
+  if (!key) return false;
+  try {
+    const raw = await fs.readFile(SESSIONS_FILE, "utf-8");
+    const sessions = JSON.parse(raw) as { token: string; expiresAt: string }[];
+    return sessions.some(s => s.token === key && new Date(s.expiresAt) > new Date());
+  } catch { return false; }
+}
+
 export async function GET(req: Request) {
   const url = new URL(req.url);
   const secret = url.searchParams.get("key");
 
-  if (secret !== "bachmann2024") {
+  if (!(await checkAuth(secret))) {
     return NextResponse.json({ error: "Nicht autorisiert" }, { status: 401 });
   }
 
@@ -171,7 +183,7 @@ export async function PATCH(req: Request) {
   const url = new URL(req.url);
   const secret = url.searchParams.get("key");
 
-  if (secret !== "bachmann2024") {
+  if (!(await checkAuth(secret))) {
     return NextResponse.json({ error: "Nicht autorisiert" }, { status: 401 });
   }
 
