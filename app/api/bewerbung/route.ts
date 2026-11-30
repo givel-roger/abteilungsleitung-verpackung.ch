@@ -187,9 +187,10 @@ export async function PATCH(req: Request) {
     return NextResponse.json({ error: "Nicht autorisiert" }, { status: 401 });
   }
 
-  const { id, status } = await req.json();
-  if (!id || !status) {
-    return NextResponse.json({ error: "id und status sind Pflichtfelder" }, { status: 400 });
+  const body = await req.json();
+  const { id, status, editVorname, editNachname, editEmail, editTelefon, notes } = body;
+  if (!id) {
+    return NextResponse.json({ error: "id ist ein Pflichtfeld" }, { status: 400 });
   }
 
   const all = await readAll();
@@ -198,7 +199,36 @@ export async function PATCH(req: Request) {
     return NextResponse.json({ error: "Bewerbung nicht gefunden" }, { status: 404 });
   }
 
-  all[idx].status = status;
+  if (status) all[idx].status = status;
+  if (editVorname !== undefined) all[idx].vorname = editVorname;
+  if (editNachname !== undefined) all[idx].nachname = editNachname;
+  if (editEmail !== undefined) all[idx].email = editEmail;
+  if (editTelefon !== undefined) all[idx].telefon = editTelefon;
+  if (notes !== undefined) (all[idx] as Record<string, unknown>).notes = notes;
+  await writeAll(all);
+  return NextResponse.json({ success: true });
+}
+
+export async function DELETE(req: Request) {
+  const url = new URL(req.url);
+  const secret = url.searchParams.get("key");
+
+  if (!(await checkAuth(secret))) {
+    return NextResponse.json({ error: "Nicht autorisiert" }, { status: 401 });
+  }
+
+  const { id } = await req.json();
+  if (!id) {
+    return NextResponse.json({ error: "id ist ein Pflichtfeld" }, { status: 400 });
+  }
+
+  const all = await readAll();
+  const idx = all.findIndex(b => b.id === id);
+  if (idx === -1) {
+    return NextResponse.json({ error: "Bewerbung nicht gefunden" }, { status: 404 });
+  }
+
+  all.splice(idx, 1);
   await writeAll(all);
   return NextResponse.json({ success: true });
 }

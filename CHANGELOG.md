@@ -1,5 +1,14 @@
 # Changelog
 
+## v1.5.0
+- Cockpit komplett überarbeitet: Neue Bewerbungen rot markiert, Statusfilter mit Zählern
+- Detail-Dialog mit allen Infos: Kontaktdaten, Qualifikationen, Sprachen, Notizen
+- Bearbeiten-Button: Vorname, Nachname, E-Mail, Telefon und Notizen direkt im Cockpit ändern
+- Löschen-Button mit Bestätigungsdialog
+- Beschreibungsbox oben erklärt was das Cockpit ist
+- Tabelle: Telefon, Ausbildung, Sprachen als neue Spalten
+- API: DELETE-Endpoint und Edit-Felder (editVorname, editNachname, editEmail, editTelefon, notes) hinzugefügt
+
 ## v1.4.1
 - Fix: DATA_DIR aus Umgebungsvariable lesen statt process.cwd()
 - Behebt 500-Fehler im standalone Build (Release-Verzeichnis ist read-only)
