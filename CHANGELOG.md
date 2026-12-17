@@ -1,5 +1,8 @@
 # Changelog
 
+## v1.5.1
+- Bewerbungs-Mail enthält einen Link zum Cockpit (/cockpit)
+
 ## v1.5.0
 - Cockpit komplett überarbeitet: Neue Bewerbungen rot markiert, Statusfilter mit Zählern
 - Detail-Dialog mit allen Infos: Kontaktdaten, Qualifikationen, Sprachen, Notizen

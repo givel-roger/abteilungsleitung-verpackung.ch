@@ -63,7 +63,7 @@ async function bewerbungMailSenden(b: Bewerbung) {
     .join("");
 
   const betreff = `Neue Bewerbung: ${b.vorname} ${b.nachname} – Stv. Abteilungsleitung Verpackung`;
-  const html = `<div style="font-family:Arial,sans-serif;font-size:15px"><p>Neue Bewerbung über abteilungsleitung-verpackung.ch</p><table>${zeilen}</table><p style="color:#5b6068;font-size:12px">ID ${esc(b.id)}, ${esc(b.timestamp)}</p></div>`;
+  const html = `<div style="font-family:Arial,sans-serif;font-size:15px"><p>Neue Bewerbung über abteilungsleitung-verpackung.ch</p><table>${zeilen}</table><p><a href="https://www.abteilungsleitung-verpackung.ch/cockpit" style="display:inline-block;padding:10px 18px;background:#1a1a1a;color:#fff;text-decoration:none;border-radius:6px">Bewerbung im Cockpit öffnen</a></p><p style="color:#5b6068;font-size:12px">ID ${esc(b.id)}, ${esc(b.timestamp)}</p></div>`;
 
   try {
     await fetch("https://api.brevo.com/v3/smtp/email", {
