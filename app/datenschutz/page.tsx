@@ -35,7 +35,8 @@ export default function Datenschutz() {
             <p>
               Wenn du das Bewerbungsformular auf dieser Website nutzt, erheben wir die von dir
               angegebenen Daten (Vorname, Nachname, E-Mail-Adresse, Telefonnummer sowie deine Angaben
-              zu Erfahrung, Ausbildung, Führungskompetenz und Sprachkenntnissen). Diese Daten
+              zu Erfahrung, Ausbildung, Führungskompetenz und Sprachkenntnissen) sowie deinen
+              Lebenslauf, falls du ihn freiwillig hochlädst. Diese Daten
               verwenden wir ausschliesslich zur Bearbeitung deiner Bewerbung.
             </p>
           </section>

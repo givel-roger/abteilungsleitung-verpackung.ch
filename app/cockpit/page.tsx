@@ -16,6 +16,7 @@ type Bewerbung = {
   score: number;
   status: "neu" | "kontaktiert" | "gespraech" | "eingestellt" | "abgesagt";
   notes?: string;
+  lebenslauf?: { datei: string; name: string };
 };
 
 const STATUS_LABELS: Record<string, { label: string; color: string }> = {
@@ -172,6 +173,15 @@ export default function Cockpit() {
       body: JSON.stringify({ id }),
     });
     setDeleteConfirm(null); setSelected(null); load();
+  }
+
+  async function ladeLebenslauf(b: Bewerbung) {
+    const res = await fetch(`/api/lebenslauf?id=${encodeURIComponent(b.id)}`, { headers: { Authorization: `Bearer ${token}` } });
+    if (!res.ok) { alert("Der Lebenslauf konnte nicht geladen werden. Bitte melde dich neu an."); return; }
+    const url = URL.createObjectURL(await res.blob());
+    const a = document.createElement("a");
+    a.href = url; a.download = b.lebenslauf?.name || "lebenslauf"; a.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
   }
 
   function openDetail(b: Bewerbung) {
@@ -378,6 +388,7 @@ export default function Cockpit() {
                         <td className="px-4 py-3">
                           <div className="flex items-center gap-2">
                             <button onClick={() => openDetail(b)} className="text-blue-600 hover:text-blue-800 text-xs cursor-pointer font-medium">Details</button>
+                            {b.lebenslauf && <button onClick={() => ladeLebenslauf(b)} className="text-blue-600 hover:text-blue-800 text-xs cursor-pointer font-medium">CV</button>}
                             <button onClick={() => setDeleteConfirm(b.id)} className="text-red-400 hover:text-red-600 text-xs cursor-pointer">Löschen</button>
                           </div>
                         </td>
@@ -446,6 +457,14 @@ export default function Cockpit() {
                     <p className="text-xs text-gray-500">Sprachen</p>
                     <p className="text-sm font-medium">{selected.sprachen?.join(", ") || "—"}</p>
                   </div>
+                </div>
+
+                {/* Lebenslauf */}
+                <div className="bg-gray-50 rounded-lg p-3 mb-4">
+                  <p className="text-xs text-gray-500">Lebenslauf</p>
+                  {selected.lebenslauf
+                    ? <button onClick={() => ladeLebenslauf(selected)} className="text-sm font-medium text-blue-600 hover:underline cursor-pointer text-left break-all">⬇ {selected.lebenslauf.name}</button>
+                    : <p className="text-sm font-medium">—</p>}
                 </div>
 
                 {/* Meta-Info */}

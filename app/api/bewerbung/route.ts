@@ -1,9 +1,11 @@
 import { NextResponse } from "next/server";
 import { promises as fs } from "fs";
 import path from "path";
+import { endung, pruefeLebenslauf, LEBENSLAUF_MAX_BYTES } from "../../../lib/lebenslauf";
 
 const DATA_DIR = process.env.DATA_DIR || path.join(process.cwd(), "data");
 const DATA_FILE = path.join(DATA_DIR, "bewerbungen.json");
+const CV_DIR = path.join(DATA_DIR, "lebenslaeufe");
 
 type Bewerbung = {
   id: string;
@@ -18,6 +20,7 @@ type Bewerbung = {
   telefon: string;
   score: number;
   status: "neu" | "kontaktiert" | "gespraech" | "eingestellt" | "abgesagt";
+  lebenslauf?: { datei: string; name: string };
 };
 
 async function readAll(): Promise<Bewerbung[]> {
@@ -55,6 +58,7 @@ async function bewerbungMailSenden(b: Bewerbung) {
     ["Führungserfahrung", b.fuehrung],
     ["Sprachen", b.sprachen.join(", ")],
     ["Score", String(b.score)],
+    ["Lebenslauf", b.lebenslauf ? "Ja, im Cockpit herunterladen" : ""],
   ];
 
   const zeilen = felder
@@ -117,7 +121,20 @@ async function capiLeadSenden(req: Request, eventId: string) {
 
 export async function POST(req: Request) {
   try {
-    const body = await req.json();
+    let body;
+    let datei: File | null = null;
+    if (req.headers.get("content-type")?.startsWith("multipart/form-data")) {
+      // Zu grosse Anfragen ablehnen, bevor sie in den Speicher gelesen werden
+      if (Number(req.headers.get("content-length")) > LEBENSLAUF_MAX_BYTES + 100_000) {
+        return NextResponse.json({ error: "Die Datei ist zu gross." }, { status: 413 });
+      }
+      const formData = await req.formData();
+      body = JSON.parse(String(formData.get("daten")));
+      const feld = formData.get("lebenslauf");
+      if (feld instanceof File) datei = feld;
+    } else {
+      body = await req.json();
+    }
     const { erfahrung, ausbildung, fuehrung, sprachen, vorname, nachname, email, telefon, score } = body;
 
     if (!vorname || !nachname || !email) {
@@ -139,6 +156,16 @@ export async function POST(req: Request) {
       status: "neu",
     };
 
+    if (datei) {
+      const fehler = pruefeLebenslauf(datei);
+      if (fehler) return NextResponse.json({ error: fehler }, { status: 400 });
+      // Gespeichert wird unter der ID, nie unter dem Namen aus dem Browser
+      const ziel = `${bewerbung.id}.${endung(datei.name)}`;
+      await fs.mkdir(CV_DIR, { recursive: true });
+      await fs.writeFile(path.join(CV_DIR, ziel), Buffer.from(await datei.arrayBuffer()), { mode: 0o600 });
+      bewerbung.lebenslauf = { datei: ziel, name: datei.name.slice(-150) };
+    }
+
     const all = await readAll();
     all.push(bewerbung);
     await writeAll(all);
@@ -158,7 +185,6 @@ export async function POST(req: Request) {
 const SESSIONS_FILE = path.join(DATA_DIR, "sessions.json");
 
 async function checkAuth(key: string | null): Promise<boolean> {
-  if (key === "bachmann2024") return true;
   if (!key) return false;
   try {
     const raw = await fs.readFile(SESSIONS_FILE, "utf-8");
@@ -228,7 +254,10 @@ export async function DELETE(req: Request) {
     return NextResponse.json({ error: "Bewerbung nicht gefunden" }, { status: 404 });
   }
 
-  all.splice(idx, 1);
+  const [geloescht] = all.splice(idx, 1);
   await writeAll(all);
+  if (geloescht.lebenslauf) {
+    await fs.rm(path.join(CV_DIR, path.basename(geloescht.lebenslauf.datei)), { force: true });
+  }
   return NextResponse.json({ success: true });
 }

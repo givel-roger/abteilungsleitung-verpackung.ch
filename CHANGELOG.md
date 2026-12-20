@@ -1,5 +1,11 @@
 # Changelog
 
+## v1.6.0
+- Bewerbungsformular: Lebenslauf freiwillig hochladen (PDF, Word, JPG, PNG, vorerst max. 0,9 MB)
+- Cockpit: Lebenslauf herunterladen (nur angemeldet), Löschen entfernt auch die Datei
+- Datenschutzerklärung ergänzt
+- Sicherheit: fester Zugangsschlüssel für die Bewerbungs-API entfernt, nur noch Cockpit-Anmeldung
+
 ## v1.5.1
 - Bewerbungs-Mail enthält einen Link zum Cockpit (/cockpit)
 

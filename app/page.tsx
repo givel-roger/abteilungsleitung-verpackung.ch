@@ -2,6 +2,7 @@
 
 import { useState, useEffect, useRef } from "react";
 import Image from "next/image";
+import { pruefeLebenslauf, LEBENSLAUF_ACCEPT, LEBENSLAUF_MAX_MB } from "../lib/lebenslauf";
 
 function useInView() {
   const ref = useRef<HTMLDivElement>(null);
@@ -88,6 +89,8 @@ export default function Home() {
   const [sent, setSent] = useState(false);
   const [sending, setSending] = useState(false);
   const [error, setError] = useState("");
+  const [lebenslauf, setLebenslauf] = useState<File | null>(null);
+  const [dateiFehler, setDateiFehler] = useState("");
   const [openFaq, setOpenFaq] = useState<number | null>(null);
   const formRef = useRef<HTMLDivElement>(null);
 
@@ -122,10 +125,19 @@ export default function Home() {
     setError("");
     try {
       const score = scoreApplication(form);
+      const daten = JSON.stringify({ ...form, score });
+      let body: BodyInit = daten;
+      if (lebenslauf) {
+        const fd = new window.FormData();
+        fd.append("daten", daten);
+        fd.append("lebenslauf", lebenslauf);
+        body = fd;
+      }
       const res = await fetch("/api/bewerbung", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ ...form, score }),
+        // Bei FormData setzt der Browser den Content-Type selbst
+        headers: lebenslauf ? undefined : { "Content-Type": "application/json" },
+        body,
       });
       if (!res.ok) throw new Error("Fehler beim Senden");
       const j = await res.json().catch(() => ({}));
@@ -459,7 +471,7 @@ export default function Home() {
                 <div>
                   <p className="inline-block bg-surface text-foreground text-xs font-semibold tracking-[0.15em] uppercase px-3 py-1.5 rounded-full mb-4">Kontaktdaten</p>
                   <h3 className="text-2xl font-bold text-foreground mb-2">Wie können wir dich erreichen?</h3>
-                  <p className="text-muted text-sm mb-6">Wir melden uns persönlich bei dir und besprechen alles Weitere. Deinen Lebenslauf kannst du später ganz entspannt nachreichen.</p>
+                  <p className="text-muted text-sm mb-6">Wir melden uns persönlich bei dir und besprechen alles Weitere. Deinen Lebenslauf kannst du gleich mitschicken oder später nachreichen.</p>
 
                   <div className="space-y-4">
                     <div className="mb-3">
@@ -535,6 +547,26 @@ export default function Home() {
                         placeholder="+41 79 123 45 67"
                         className="mt-1 w-full border-2 border-border rounded-lg px-4 py-3 text-foreground focus:outline-none focus:border-accent transition-colors"
                       />
+                    </div>
+                    <div>
+                      <label htmlFor="lebenslauf" className="text-xs font-semibold text-muted uppercase tracking-wider">Lebenslauf <span className="normal-case font-normal">(freiwillig)</span></label>
+                      <input
+                        id="lebenslauf"
+                        type="file"
+                        accept={LEBENSLAUF_ACCEPT}
+                        onChange={(e) => {
+                          const datei = e.target.files?.[0] ?? null;
+                          const fehler = datei ? pruefeLebenslauf(datei) : null;
+                          setDateiFehler(fehler ?? "");
+                          setLebenslauf(fehler ? null : datei);
+                          if (fehler) e.target.value = "";
+                        }}
+                        className="mt-1 w-full border-2 border-dashed border-border rounded-lg px-4 py-3 text-sm text-muted file:mr-3 file:rounded-full file:border-0 file:bg-accent/10 file:px-4 file:py-2 file:text-sm file:font-semibold file:text-accent cursor-pointer"
+                      />
+                      {lebenslauf && <p className="text-muted text-xs mt-1">Ausgewählt: {lebenslauf.name}</p>}
+                      {dateiFehler
+                        ? <p className="text-red-600 text-xs mt-1">{dateiFehler}</p>
+                        : <p className="text-muted text-xs mt-1">PDF, Word, JPG oder PNG, höchstens {LEBENSLAUF_MAX_MB} MB</p>}
                     </div>
                   </div>
                 </div>
@@ -655,7 +687,7 @@ export default function Home() {
             </div>
           </div>
           <div className="border-t border-white/10 pt-6 flex flex-col sm:flex-row justify-between items-center gap-4 text-xs text-white/30">
-            <p>© {new Date().getFullYear()} Confiserie Bachmann · <span className="text-white/20">v1.5.0</span></p>
+            <p>© {new Date().getFullYear()} Confiserie Bachmann · <span className="text-white/20">v1.6.0</span></p>
             <div className="flex gap-6">
               <a href="/impressum" className="hover:text-white/60 transition-colors">Impressum</a>
               <a href="/datenschutz" className="hover:text-white/60 transition-colors">Datenschutz</a>
