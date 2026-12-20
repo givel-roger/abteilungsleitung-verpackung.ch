@@ -1,5 +1,8 @@
 # Changelog
 
+## v1.7.0
+- Cockpit: Ausgaben der Meta-Kampagne und Kosten pro Bewerbung (benötigt META_ADS_TOKEN und META_CAMPAIGN_IDS auf dem Server)
+
 ## v1.6.0
 - Bewerbungsformular: Lebenslauf freiwillig hochladen (PDF, Word, JPG, PNG, vorerst max. 0,9 MB)
 - Cockpit: Lebenslauf herunterladen (nur angemeldet), Löschen entfernt auch die Datei

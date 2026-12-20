@@ -19,6 +19,12 @@ type Bewerbung = {
   lebenslauf?: { datei: string; name: string };
 };
 
+type Ausgaben = {
+  eingerichtet?: boolean;
+  error?: string;
+  kampagnen?: { name: string; betrag: number; waehrung: string; von: string; bis: string }[];
+};
+
 const STATUS_LABELS: Record<string, { label: string; color: string }> = {
   neu: { label: "Neu", color: "bg-red-100 text-red-700 border-red-200" },
   kontaktiert: { label: "Kontaktiert", color: "bg-blue-100 text-blue-700 border-blue-200" },
@@ -79,6 +85,7 @@ export default function Cockpit() {
   const [resetToken, setResetToken] = useState("");
 
   const [data, setData] = useState<Bewerbung[]>([]);
+  const [ausgaben, setAusgaben] = useState<Ausgaben | null>(null);
   const [selected, setSelected] = useState<Bewerbung | null>(null);
   const [sortBy, setSortBy] = useState<"score" | "date">("score");
   const [filterStatus, setFilterStatus] = useState<string>("alle");
@@ -105,6 +112,10 @@ export default function Cockpit() {
       const res = await fetch(`/api/bewerbung?key=${encodeURIComponent(token)}`);
       if (res.ok) setData(await res.json());
     } catch { /* ignore */ }
+    try {
+      const res = await fetch("/api/ausgaben", { headers: { Authorization: `Bearer ${token}` } });
+      setAusgaben(await res.json());
+    } catch { setAusgaben({ error: "Die Ausgaben konnten nicht geladen werden." }); }
   }, [token]);
 
   useEffect(() => {
@@ -288,6 +299,14 @@ export default function Cockpit() {
     top: data.filter(d => d.score >= 70).length,
   };
 
+  // Alle Kampagnen gehören zum selben Werbekonto, also zur selben Währung
+  const kampagnen = ausgaben?.kampagnen || [];
+  const waehrung = kampagnen.find(k => k.waehrung)?.waehrung || "CHF";
+  const ausgegeben = kampagnen.reduce((s, k) => s + k.betrag, 0);
+  const start = kampagnen.map(k => k.von).filter(Boolean).sort()[0];
+  const seitStart = start ? data.filter(d => d.timestamp.slice(0, 10) >= start).length : 0;
+  const geld = (n: number) => `${waehrung} ${n.toLocaleString("de-CH", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+
   return (
     <div className="min-h-screen bg-gray-50">
       <nav className="bg-white border-b border-gray-200 px-6 py-4 flex items-center justify-between">
@@ -324,6 +343,28 @@ export default function Cockpit() {
             </div>
           ))}
         </div>
+
+        {/* Werbeausgaben */}
+        {ausgaben && (
+          <div className="bg-white rounded-xl p-5 border border-gray-200 mb-6">
+            <p className="text-xs text-gray-500 mb-1">Ausgaben Meta-Kampagne</p>
+            {ausgaben.error ? (
+              <p className="text-sm text-red-600">{ausgaben.error}</p>
+            ) : !ausgaben.eingerichtet ? (
+              <p className="text-sm text-gray-400">Noch nicht eingerichtet: Der Zugang zum Meta-Werbekonto fehlt auf dem Server.</p>
+            ) : (
+              <>
+                <p className="text-2xl font-bold text-gray-900">{geld(ausgegeben)}</p>
+                {seitStart > 0 && <p className="text-sm text-gray-600">{geld(ausgegeben / seitStart)} pro Bewerbung ({seitStart} Bewerbungen seit Kampagnenstart, alle Quellen)</p>}
+                <ul className="mt-2 space-y-0.5">
+                  {kampagnen.map(k => (
+                    <li key={k.name} className="text-xs text-gray-500">{k.name}: {geld(k.betrag)}{k.von && ` · ${k.von.split("-").reverse().join(".")} bis ${k.bis.split("-").reverse().join(".")}`}</li>
+                  ))}
+                </ul>
+              </>
+            )}
+          </div>
+        )}
 
         {/* Filter und Sortierung */}
         <div className="flex flex-wrap items-center justify-between mb-4 gap-3">
