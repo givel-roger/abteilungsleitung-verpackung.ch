@@ -1,6 +1,5 @@
 // Regeln für den Lebenslauf-Upload, von Formular und Server gemeinsam genutzt
-// Der Webserver (nginx) nimmt nur rund 1 MB an. Erst nach client_max_body_size 10m erhöhen.
-export const LEBENSLAUF_MAX_MB = 0.9;
+export const LEBENSLAUF_MAX_MB = 8;
 export const LEBENSLAUF_MAX_BYTES = LEBENSLAUF_MAX_MB * 1024 * 1024;
 
 export const LEBENSLAUF_TYPEN: Record<string, string> = {

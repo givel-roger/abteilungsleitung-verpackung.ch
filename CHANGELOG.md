@@ -1,5 +1,8 @@
 # Changelog
 
+## v1.8.1
+- Lebenslauf im Bewerbungsformular jetzt bis 8 MB (Server-Grenze wurde erhöht)
+
 ## v1.8.0
 - Neue Bewerbungen erhalten automatisch eine E-Mail mit persönlichem Upload-Link für ihre Unterlagen
 - Upload-Seite /unterlagen (PDF, Word, JPG, PNG, max. 8 MB pro Datei, 6 Dateien)
