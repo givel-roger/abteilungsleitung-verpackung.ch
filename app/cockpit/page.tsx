@@ -17,6 +17,7 @@ type Bewerbung = {
   status: "neu" | "kontaktiert" | "gespraech" | "eingestellt" | "abgesagt";
   notes?: string;
   lebenslauf?: { datei: string; name: string };
+  unterlagen?: { angefragtAm: string; dateien: { name: string }[] };
 };
 
 type Ausgaben = {
@@ -95,6 +96,8 @@ export default function Cockpit() {
   const [editEmail, setEditEmail] = useState("");
   const [editTelefon, setEditTelefon] = useState("");
   const [editNotes, setEditNotes] = useState("");
+  const [anfrage, setAnfrage] = useState<string[] | null>(null);
+  const [anfrageInfo, setAnfrageInfo] = useState("");
   const [deleteConfirm, setDeleteConfirm] = useState<string | null>(null);
 
   const api = async (body: Record<string, unknown>) => {
@@ -193,6 +196,26 @@ export default function Cockpit() {
     const a = document.createElement("a");
     a.href = url; a.download = b.lebenslauf?.name || "lebenslauf"; a.click();
     setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }
+
+  async function ladeDatei(id: string, nr: number, name: string) {
+    const res = await fetch(`/api/unterlagen?id=${encodeURIComponent(id)}&nr=${nr}`, { headers: { Authorization: `Bearer ${token}` } });
+    if (!res.ok) { alert("Die Datei konnte nicht geladen werden. Bitte melde dich neu an."); return; }
+    const url = URL.createObjectURL(await res.blob());
+    const a = document.createElement("a");
+    a.href = url; a.download = name; a.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }
+
+  async function anfordern(ids: string[]) {
+    setAnfrage(null); setSelected(null); setAnfrageInfo("E-Mails werden verschickt …");
+    const res = await fetch("/api/unterlagen", {
+      method: "POST", headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
+      body: JSON.stringify({ ids }),
+    });
+    const r = await res.json().catch(() => ({}));
+    setAnfrageInfo(res.ok ? `${r.gesendet} E-Mail(s) verschickt${r.fehlgeschlagen ? `, ${r.fehlgeschlagen} fehlgeschlagen` : ""}.` : "Das Verschicken hat nicht geklappt.");
+    load();
   }
 
   function openDetail(b: Bewerbung) {
@@ -307,6 +330,9 @@ export default function Cockpit() {
   const seitStart = start ? data.filter(d => d.timestamp.slice(0, 10) >= start).length : 0;
   const geld = (n: number) => `${waehrung} ${n.toLocaleString("de-CH", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 
+  // Noch nie angefragt, noch ohne Unterlagen und noch im Rennen
+  const offen = data.filter(d => (d.status === "neu" || d.status === "kontaktiert") && !d.unterlagen && !d.lebenslauf && d.email);
+
   return (
     <div className="min-h-screen bg-gray-50">
       <nav className="bg-white border-b border-gray-200 px-6 py-4 flex items-center justify-between">
@@ -343,6 +369,14 @@ export default function Cockpit() {
             </div>
           ))}
         </div>
+
+        {/* Unterlagen anfordern */}
+        {(offen.length > 0 || anfrageInfo) && (
+          <div className="flex flex-wrap items-center gap-3 mb-6">
+            {offen.length > 0 && <button onClick={() => setAnfrage(offen.map(d => d.id))} className="bg-gray-900 text-white px-4 py-2.5 rounded-lg text-sm font-medium hover:bg-gray-800 cursor-pointer">Unterlagen anfordern ({offen.length})</button>}
+            {anfrageInfo && <p className="text-sm text-gray-600">{anfrageInfo}</p>}
+          </div>
+        )}
 
         {/* Werbeausgaben */}
         {ausgaben && (
@@ -430,6 +464,7 @@ export default function Cockpit() {
                           <div className="flex items-center gap-2">
                             <button onClick={() => openDetail(b)} className="text-blue-600 hover:text-blue-800 text-xs cursor-pointer font-medium">Details</button>
                             {b.lebenslauf && <button onClick={() => ladeLebenslauf(b)} className="text-blue-600 hover:text-blue-800 text-xs cursor-pointer font-medium">CV</button>}
+                            {b.unterlagen && <span className={`text-xs whitespace-nowrap ${b.unterlagen.dateien.length ? "text-green-700 font-semibold" : "text-gray-400"}`}>{b.unterlagen.dateien.length ? `${b.unterlagen.dateien.length} Datei(en)` : "angefragt"}</span>}
                             <button onClick={() => setDeleteConfirm(b.id)} className="text-red-400 hover:text-red-600 text-xs cursor-pointer">Löschen</button>
                           </div>
                         </td>
@@ -452,6 +487,20 @@ export default function Cockpit() {
             <div className="flex gap-3">
               <button onClick={() => deleteBewerbung(deleteConfirm)} className="flex-1 bg-red-600 text-white py-2.5 rounded-lg text-sm font-medium hover:bg-red-700 cursor-pointer">Ja, löschen</button>
               <button onClick={() => setDeleteConfirm(null)} className="flex-1 bg-gray-100 text-gray-700 py-2.5 rounded-lg text-sm font-medium hover:bg-gray-200 cursor-pointer">Abbrechen</button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Bestätigung vor dem Verschicken */}
+      {anfrage && (
+        <div className="fixed inset-0 z-[60] bg-black/50 flex items-center justify-center p-4" onClick={() => setAnfrage(null)}>
+          <div className="bg-white rounded-2xl p-6 max-w-sm w-full" onClick={e => e.stopPropagation()}>
+            <h3 className="text-lg font-bold text-gray-900 mb-2">Unterlagen anfordern?</h3>
+            <p className="text-sm text-gray-600 mb-5">{anfrage.length === 1 ? "Eine Person erhält" : `${anfrage.length} Personen erhalten`} jetzt eine E-Mail mit der Bitte um Lebenslauf und Arbeitszeugnisse.</p>
+            <div className="flex gap-3">
+              <button onClick={() => anfordern(anfrage)} className="flex-1 bg-gray-900 text-white py-2.5 rounded-lg text-sm font-medium cursor-pointer">Ja, verschicken</button>
+              <button onClick={() => setAnfrage(null)} className="flex-1 bg-gray-100 text-gray-700 py-2.5 rounded-lg text-sm font-medium cursor-pointer">Abbrechen</button>
             </div>
           </div>
         </div>
@@ -506,6 +555,15 @@ export default function Cockpit() {
                   {selected.lebenslauf
                     ? <button onClick={() => ladeLebenslauf(selected)} className="text-sm font-medium text-blue-600 hover:underline cursor-pointer text-left break-all">⬇ {selected.lebenslauf.name}</button>
                     : <p className="text-sm font-medium">—</p>}
+                </div>
+
+                {/* Unterlagen */}
+                <div className="bg-gray-50 rounded-lg p-3 mb-4">
+                  <p className="text-xs text-gray-500">Unterlagen{selected.unterlagen && ` · angefragt am ${datum(selected.unterlagen.angefragtAm)}`}</p>
+                  {selected.unterlagen?.dateien.map((d, nr) => (
+                    <button key={nr} onClick={() => ladeDatei(selected.id, nr, d.name)} className="block text-sm font-medium text-blue-600 hover:underline cursor-pointer text-left break-all">⬇ {d.name}</button>
+                  ))}
+                  <button onClick={() => setAnfrage([selected.id])} className="mt-1 text-xs text-gray-600 underline cursor-pointer">{selected.unterlagen ? "Nochmals anfordern" : "Unterlagen anfordern"}</button>
                 </div>
 
                 {/* Meta-Info */}

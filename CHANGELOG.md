@@ -1,5 +1,10 @@
 # Changelog
 
+## v1.8.0
+- Neue Bewerbungen erhalten automatisch eine E-Mail mit persönlichem Upload-Link für ihre Unterlagen
+- Upload-Seite /unterlagen (PDF, Word, JPG, PNG, max. 8 MB pro Datei, 6 Dateien)
+- Cockpit: Unterlagen einzeln oder gesammelt anfordern und herunterladen
+
 ## v1.7.0
 - Cockpit: Ausgaben der Meta-Kampagne und Kosten pro Bewerbung (benötigt META_ADS_TOKEN und META_CAMPAIGN_IDS auf dem Server)
 

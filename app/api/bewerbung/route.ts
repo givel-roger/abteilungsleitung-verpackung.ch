@@ -3,6 +3,8 @@ import { promises as fs } from "fs";
 import path from "path";
 import { endung, pruefeLebenslauf, LEBENSLAUF_MAX_BYTES } from "../../../lib/lebenslauf";
 
+import { unterlagenAnfragen, UNTERLAGEN_DIR, type Unterlagen } from "../../../lib/unterlagen";
+
 const DATA_DIR = process.env.DATA_DIR || path.join(process.cwd(), "data");
 const DATA_FILE = path.join(DATA_DIR, "bewerbungen.json");
 const CV_DIR = path.join(DATA_DIR, "lebenslaeufe");
@@ -21,6 +23,7 @@ type Bewerbung = {
   score: number;
   status: "neu" | "kontaktiert" | "gespraech" | "eingestellt" | "abgesagt";
   lebenslauf?: { datei: string; name: string };
+  unterlagen?: Unterlagen;
 };
 
 async function readAll(): Promise<Bewerbung[]> {
@@ -174,6 +177,7 @@ export async function POST(req: Request) {
     await Promise.allSettled([
       capiLeadSenden(req, eventId),
       bewerbungMailSenden(bewerbung),
+      unterlagenAnfragen(bewerbung.id),
     ]);
 
     return NextResponse.json({ success: true, id: bewerbung.id, eventId });
@@ -256,6 +260,9 @@ export async function DELETE(req: Request) {
 
   const [geloescht] = all.splice(idx, 1);
   await writeAll(all);
+  for (const d of geloescht.unterlagen?.dateien || []) {
+    await fs.rm(path.join(UNTERLAGEN_DIR, path.basename(d.datei)), { force: true });
+  }
   if (geloescht.lebenslauf) {
     await fs.rm(path.join(CV_DIR, path.basename(geloescht.lebenslauf.datei)), { force: true });
   }

@@ -36,7 +36,9 @@ export default function Datenschutz() {
               Wenn du das Bewerbungsformular auf dieser Website nutzt, erheben wir die von dir
               angegebenen Daten (Vorname, Nachname, E-Mail-Adresse, Telefonnummer sowie deine Angaben
               zu Erfahrung, Ausbildung, Führungskompetenz und Sprachkenntnissen) sowie deinen
-              Lebenslauf, falls du ihn freiwillig hochlädst. Diese Daten
+              Lebenslauf, falls du ihn freiwillig hochlädst, und weitere Unterlagen wie Arbeitszeugnisse,
+              die du uns über deinen persönlichen Upload-Link schickst. Für E-Mails an dich nutzen wir den
+              Versanddienst Brevo. Diese Daten
               verwenden wir ausschliesslich zur Bearbeitung deiner Bewerbung.
             </p>
           </section>
