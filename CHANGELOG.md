@@ -1,5 +1,8 @@
 # Changelog
 
+## v1.9.0
+- Cockpit: Knopf «Senden an …» schickt Bewerbung, Lebenslauf und Unterlagen an eine frei eingegebene E-Mail-Adresse (Anhänge bis ca. 3,8 MB zusammen)
+
 ## v1.8.1
 - Lebenslauf im Bewerbungsformular jetzt bis 8 MB (Server-Grenze wurde erhöht)
 

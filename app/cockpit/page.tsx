@@ -99,6 +99,11 @@ export default function Cockpit() {
   const [anfrage, setAnfrage] = useState<string[] | null>(null);
   const [anfrageInfo, setAnfrageInfo] = useState("");
   const [deleteConfirm, setDeleteConfirm] = useState<string | null>(null);
+  const [weiter, setWeiter] = useState<Bewerbung | null>(null);
+  const [weiterAn, setWeiterAn] = useState("");
+  const [weiterText, setWeiterText] = useState("");
+  const [weiterBusy, setWeiterBusy] = useState(false);
+  const [weiterInfo, setWeiterInfo] = useState("");
 
   const api = async (body: Record<string, unknown>) => {
     const res = await fetch("/api/auth", {
@@ -216,6 +221,25 @@ export default function Cockpit() {
     const r = await res.json().catch(() => ({}));
     setAnfrageInfo(res.ok ? `${r.gesendet} E-Mail(s) verschickt${r.fehlgeschlagen ? `, ${r.fehlgeschlagen} fehlgeschlagen` : ""}.` : "Das Verschicken hat nicht geklappt.");
     load();
+  }
+
+  function weiterOeffnen(b: Bewerbung) {
+    setWeiter(b); setWeiterInfo(""); setWeiterText("");
+    setWeiterAn(localStorage.getItem("weiterAn") || "");
+  }
+
+  async function weiterSenden() {
+    if (!weiter) return;
+    setWeiterBusy(true); setWeiterInfo("");
+    const res = await fetch("/api/weiterleiten", {
+      method: "POST", headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
+      body: JSON.stringify({ id: weiter.id, an: weiterAn, nachricht: weiterText }),
+    });
+    const r = await res.json().catch(() => ({}));
+    setWeiterBusy(false);
+    if (!res.ok) { setWeiterInfo(r.error || "Das Verschicken hat nicht geklappt."); return; }
+    localStorage.setItem("weiterAn", weiterAn.trim());
+    setWeiterInfo(`Verschickt an ${weiterAn.trim()} mit ${r.angehaengt} Anhang/Anhängen.${r.nichtAngehaengt?.length ? ` Nicht angehängt (zu gross): ${r.nichtAngehaengt.join(", ")}.` : ""}`);
   }
 
   function openDetail(b: Bewerbung) {
@@ -506,6 +530,25 @@ export default function Cockpit() {
         </div>
       )}
 
+      {/* Bewerbung mit Unterlagen weitersenden */}
+      {weiter && (
+        <div className="fixed inset-0 z-[60] bg-black/50 flex items-center justify-center p-4" onClick={() => setWeiter(null)}>
+          <div className="bg-white rounded-2xl p-6 max-w-md w-full" onClick={e => e.stopPropagation()}>
+            <h3 className="text-lg font-bold text-gray-900 mb-1">Senden an …</h3>
+            <p className="text-sm text-gray-600 mb-4">{weiter.vorname} {weiter.nachname} ({weiter.score}%) mit Angaben, Lebenslauf und allen Unterlagen.</p>
+            <label className="text-xs text-gray-500 uppercase tracking-wider">E-Mail-Adresse</label>
+            <input type="email" value={weiterAn} onChange={e => setWeiterAn(e.target.value)} placeholder="name@confiserie.ch" className="w-full border-2 border-gray-200 rounded-lg px-3 py-2 mt-1 mb-3 text-sm focus:outline-none focus:border-blue-500" />
+            <label className="text-xs text-gray-500 uppercase tracking-wider">Nachricht (optional)</label>
+            <textarea value={weiterText} onChange={e => setWeiterText(e.target.value)} rows={3} className="w-full border-2 border-gray-200 rounded-lg px-3 py-2 mt-1 mb-3 text-sm focus:outline-none focus:border-blue-500 resize-none" />
+            {weiterInfo && <p className="text-sm mb-3 text-gray-800">{weiterInfo}</p>}
+            <div className="flex gap-3">
+              <button onClick={weiterSenden} disabled={weiterBusy || !weiterAn.trim()} className="flex-1 bg-gray-900 text-white py-2.5 rounded-lg text-sm font-medium cursor-pointer disabled:opacity-50">{weiterBusy ? "Wird verschickt …" : "Jetzt senden"}</button>
+              <button onClick={() => setWeiter(null)} className="flex-1 bg-gray-100 text-gray-700 py-2.5 rounded-lg text-sm font-medium cursor-pointer">Schliessen</button>
+            </div>
+          </div>
+        </div>
+      )}
+
       {/* Detail-/Bearbeitungsdialog */}
       {selected && (
         <div className="fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4" onClick={() => setSelected(null)}>
@@ -598,6 +641,7 @@ export default function Cockpit() {
 
                 {/* Aktionsbuttons */}
                 <div className="flex gap-2">
+                  <button onClick={() => weiterOeffnen(selected)} className="flex-1 bg-gray-900 text-white py-2.5 rounded-lg text-sm font-medium hover:bg-gray-800 cursor-pointer">Senden an …</button>
                   <button onClick={startEdit} className="flex-1 bg-blue-600 text-white py-2.5 rounded-lg text-sm font-medium hover:bg-blue-700 cursor-pointer">Bearbeiten</button>
                   <button onClick={() => setDeleteConfirm(selected.id)} className="bg-red-50 text-red-600 px-4 py-2.5 rounded-lg text-sm font-medium hover:bg-red-100 cursor-pointer border border-red-200">Löschen</button>
                   <button onClick={() => setSelected(null)} className="bg-gray-100 text-gray-700 px-4 py-2.5 rounded-lg text-sm font-medium hover:bg-gray-200 cursor-pointer">Schliessen</button>
